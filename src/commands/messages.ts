@@ -224,6 +224,7 @@ const HELP = {
     examples: [
       'slackcli messages draft --recipient-id C0123456789 --message "Release notes for review"',
       'slackcli messages draft --permalink https://acme.slack.com/archives/C0123456789/p1712345678123456 --message-file ./reply.md --json',
+      'slackcli messages draft --recipient-id C0123456789 --message "Status this week:" --blocks @table.json',
     ],
     json: '{ channel_id, draft_id, thread_ts? } (thread_ts only for a threaded draft).',
     browserOnly: true,
@@ -237,6 +238,8 @@ const HELP = {
       REPLY_LINK_NOTE,
       MESSAGE_TEXT_NOTE,
       STDIN_NOTE,
+      '--blocks takes a Block Kit JSON array, such as a table block. With --blocks the message text is optional; ' +
+        'when given it is drafted above the blocks, since a draft keeps no separate fallback text.',
       'Creates the draft immediately, with no confirmation prompt.',
     ],
     dryRun: true,
@@ -1058,20 +1061,23 @@ export function createMessagesCommand(): Command {
     .option('--thread-ts <timestamp>', 'Thread to draft a reply in (1234567890.123456 or p1234567890123456)')
     .option('--permalink <url>', 'Slack message link; drafts a reply in that message\'s thread (replaces --recipient-id and --thread-ts)')
     .option('--workspace <id|name>', 'Workspace to use')
+    .option('--blocks <json|@file>', 'Block Kit JSON array, inline or loaded from @file')
     .option('--json', 'Output the created draft as JSON', false)
     .option(DRY_RUN_FLAG, DRY_RUN_DESCRIPTION, false)
     .action(async (options) => {
       const spinner = ora('Creating draft...').start();
 
       try {
-        const message = await resolveMessageText(options);
+        const blocks = options.blocks ? await parseBlocksInput(options.blocks) : undefined;
+        const hasText = options.message !== undefined || options.messageFile !== undefined;
+        const message = blocks && !hasText ? '' : await resolveMessageText(options);
         const { client, recipientId, target } = await resolveRecipient(options, spinner);
 
         if (options.dryRun) {
           client.requireBrowserAuth(DRAFT_CREATE_AUTH_MESSAGE);
           spinner.stop();
           emitDryRun(
-            await buildPreview(client, 'create draft', recipientTarget(recipientId, target.threadTs), { text: message }, { lookupName: true }),
+            await buildPreview(client, 'create draft', recipientTarget(recipientId, target.threadTs), { text: hasText ? message : undefined, blocks }, { lookupName: true }),
             options.json,
           );
           return;
@@ -1082,6 +1088,7 @@ export function createMessagesCommand(): Command {
         spinner.text = 'Creating draft...';
         const response = await client.createDraft(channelId, message, {
           thread_ts: target.threadTs,
+          blocks,
         });
 
         spinner.succeed('Draft created successfully!');

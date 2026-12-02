@@ -278,6 +278,17 @@ describe('--dry-run', () => {
     expect(preview.payload).toEqual({ text: '*Deploy* done\nsecond line', blocks: [{ type: 'divider' }] });
   });
 
+  it('previews a draft from --blocks alone, without text', async () => {
+    const preview = await runJson(['messages', 'draft', '--recipient-id', 'C0123456789', '--blocks', '[{"type":"divider"}]']);
+    expect(preview.action).toBe('create draft');
+    expect(preview.payload).toStrictEqual({ blocks: [{ type: 'divider' }] });
+  });
+
+  it('previews a draft with both its text and --blocks', async () => {
+    const preview = await runJson(['messages', 'draft', '--recipient-id', 'C0123456789', '--message', 'Status', '--blocks', '[{"type":"divider"}]']);
+    expect(preview.payload).toStrictEqual({ text: 'Status', blocks: [{ type: 'divider' }] });
+  });
+
   it('shows the unfurl settings in the preview when --no-unfurl is given', async () => {
     const preview = await runJson(['messages', 'send', '--recipient-id', 'C0123456789', '--message', 'hi', '--no-unfurl']);
     expect(preview.payload).toEqual({ text: 'hi', unfurl_links: false, unfurl_media: false });

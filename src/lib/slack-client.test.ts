@@ -855,6 +855,24 @@ describe('SlackClient.createDraft', () => {
   });
 });
 
+describe('SlackClient.createDraft with blocks', () => {
+  const table = { type: 'table', rows: [[{ type: 'raw_text', text: 'a' }]] };
+
+  it('drafts the given blocks as they are when there is no text', async () => {
+    const client = new TestSlackClient();
+    await client.createDraft('C123', '', { blocks: [table] });
+    expect(JSON.parse(String(client.calls[0]?.params.blocks))).toEqual([table]);
+  });
+
+  it('puts the text as rich text above the given blocks', async () => {
+    const client = new TestSlackClient();
+    await client.createDraft('C123', '*Status*', { blocks: [table] });
+    const blocks = JSON.parse(String(client.calls[0]?.params.blocks));
+    expect(blocks.map((block: { type: string }) => block.type)).toEqual(['rich_text', 'table']);
+    expect(blocks[0].elements[0].elements).toEqual([{ type: 'text', text: 'Status', style: { bold: true } }]);
+  });
+});
+
 describe('SlackClient.deleteDraft', () => {
   it('sends the draft id and current timestamp to the browser-only endpoint', async () => {
     const client = new TestSlackClient();

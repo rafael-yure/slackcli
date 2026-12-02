@@ -117,6 +117,22 @@ describe('extractDraftText', () => {
   });
 });
 
+const tableBlock = {
+  type: 'table',
+  rows: [
+    [{ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text: 'Issue', style: { bold: true } }] }] },
+      { type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text: 'ETA', style: { bold: true } }] }] }],
+    [{ type: 'raw_text', text: 'PRD-1 Import' }, { type: 'raw_text', text: '4 Dec' }],
+  ],
+};
+
+describe('extractDraftText with tables', () => {
+  it('renders a table block as aligned rows after the rich text', () => {
+    const intro = { type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'text', text: 'Status:' }] }] };
+    expect(extractDraftText([intro, tableBlock])).toBe('Status:\nIssue        | ETA\nPRD-1 Import | 4 Dec');
+  });
+});
+
 describe('projectDraft', () => {
   it('produces the approved stable projection and omits unset optional fields', () => {
     expect(projectDraft({
@@ -311,6 +327,17 @@ describe('draft lifecycle', () => {
       .toThrow('supported rich-text');
     expect(() => validateSendableDraft({ ...sendableDraft, blocks: [{ type: 'rich_text', elements: [] }] }))
       .toThrow('no text');
+  });
+
+  it('sends a table draft with its rows as the fallback text', () => {
+    const sendable = validateSendableDraft({ ...sendableDraft, blocks: [tableBlock] });
+    expect(sendable.blocks).toEqual([tableBlock]);
+    expect(sendable.text).toBe('Issue        | ETA\nPRD-1 Import | 4 Dec');
+  });
+
+  it('still refuses block types other than rich text and tables', () => {
+    expect(() => validateSendableDraft({ ...sendableDraft, blocks: [tableBlock, { type: 'divider' }] }))
+      .toThrow('supported rich-text or table blocks');
   });
 
   it('accepts a DM destination carrying its recipient user id', () => {

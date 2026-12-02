@@ -823,8 +823,11 @@ export class SlackClient {
   }
 
   // Create draft message
+  // With `blocks`, non-empty `text` becomes a rich_text block above them; a
+  // draft stores only blocks, so there is no separate fallback text.
   async createDraft(channelId: string, text: string, options: {
     thread_ts?: string;
+    blocks?: Array<Record<string, unknown>>;
   } = {}): Promise<any> {
     this.requireBrowserAuth(DRAFT_CREATE_AUTH_MESSAGE);
 
@@ -834,9 +837,12 @@ export class SlackClient {
       destinations[0].broadcast = false;
     }
 
+    const blocks = options.blocks
+      ? [...(text.trim() ? parseMrkdwn(text) : []), ...options.blocks]
+      : parseMrkdwn(text);
     const params: Record<string, any> = {
       client_msg_id: crypto.randomUUID(),
-      blocks: JSON.stringify(parseMrkdwn(text)),
+      blocks: JSON.stringify(blocks),
       destinations: JSON.stringify(destinations),
       file_ids: '[]',
       is_from_composer: 'false',

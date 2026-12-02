@@ -1,6 +1,7 @@
 import type { DraftSummary, SlackDraft, SlackDraftListResponse } from '../types/index.ts';
 import type { SlackClient } from './slack-client.ts';
 import { InvalidInputError, NotFoundError } from './cli-errors.ts';
+import { extractTables, formatTableRows } from './table-blocks.ts';
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
 
@@ -62,8 +63,14 @@ function richTextValue(value: unknown): string {
   return stringField(element, 'text') ?? '';
 }
 
+function blockText(block: Record<string, unknown>): string {
+  if (block.type !== 'table') return richTextValue(block);
+  const [rows] = extractTables({ blocks: [block] });
+  return rows ? formatTableRows(rows).join('\n') : '';
+}
+
 export function extractDraftText(blocks: Array<Record<string, unknown>> = []): string {
-  return blocks.map(richTextValue).filter(Boolean).join('\n');
+  return blocks.map(blockText).filter(Boolean).join('\n');
 }
 
 export function projectDraft(draft: SlackDraft): DraftSummary {
@@ -126,6 +133,8 @@ export function findActiveDraft(response: SlackDraftListResponse, draftId: strin
   return draft;
 }
 
+const SENDABLE_BLOCK_TYPES = new Set(['rich_text', 'table']);
+
 export function validateSendableDraft(draft: SlackDraft): {
   channelId: string;
   threadTs?: string;
@@ -148,8 +157,8 @@ export function validateSendableDraft(draft: SlackDraft): {
     throw new InvalidInputError('Draft has unsupported destination options');
   }
   const blocks = draft.blocks ?? [];
-  if (!blocks.length || blocks.some((block) => block.type !== 'rich_text')) {
-    throw new InvalidInputError('Draft must contain supported rich-text blocks');
+  if (!blocks.length || blocks.some((block) => !SENDABLE_BLOCK_TYPES.has(String(block.type)))) {
+    throw new InvalidInputError('Draft must contain supported rich-text or table blocks');
   }
   const text = extractDraftText(blocks);
   if (!text.trim()) {

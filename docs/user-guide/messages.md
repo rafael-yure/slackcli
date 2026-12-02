@@ -392,11 +392,13 @@ slackcli messages send-draft Dr1234567890 --workspace=rafael --yes --json
 slackcli messages delete-draft Dr1234567890 --workspace=rafael --yes --json
 ```
 
-`send-draft` reads the active draft, posts its original rich-text blocks to the saved
+`send-draft` reads the active draft, posts its original rich-text and table blocks to the saved
 channel and `thread_ts` (if present), then deletes the draft. `--json` returns
 `{channel_id, ts, permalink?}` like `messages send`. A failed permalink lookup
-omits that field. Scheduled drafts, drafts with files, empty drafts, and drafts
-with multiple destinations are refused before posting. `delete-draft` removes the
+omits that field. The message's notification text is the draft's text, with
+table rows written out as aligned text. Scheduled drafts, drafts with files, empty
+drafts, drafts with other block types, and drafts with multiple destinations are
+refused before posting. `delete-draft` removes the
 specified draft without posting; with `--json` it returns
 `{draft_id, deleted: true}`.
 
@@ -423,6 +425,29 @@ broadcast tokens (`<@U…>`, `<!subteam^S…>`, `<#C…>`, `<!here>`) and links
 (`<https://…|label>`) become real mentions and links; any other `<…>` text stays
 literal. `--message-file` works here exactly as
 it does on `messages send`, including `-` for standard input.
+
+### Drafting Block Kit content (`--blocks`)
+
+`--blocks` takes the same Block Kit JSON array as `messages send`, inline or from
+`@file`, for content plain text can't express, such as a table:
+
+```bash
+slackcli messages draft --recipient-id=C1234567890 --message="Status this week:" --blocks=@table.json
+```
+
+```json
+[{"type": "table", "rows": [
+  [{"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": [{"type": "text", "text": "Issue", "style": {"bold": true}}]}]},
+   {"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": [{"type": "text", "text": "ETA", "style": {"bold": true}}]}]}],
+  [{"type": "raw_text", "text": "PRD-1 Import"}, {"type": "raw_text", "text": "4 Dec"}]
+]}]
+```
+
+A draft keeps only blocks, with no separate fallback text. So with `--blocks` the
+message text is optional, and when you give it, it is drafted as rich text above
+the blocks. `--dry-run` shows the blocks in the payload. `send-draft` sends
+rich-text and table blocks only, so draft other block types with `messages send`
+instead.
 
 `--json` prints the draft's identity. A draft is unsent, so it has no message
 timestamp and no permalink — the draft id is what a follow-up has to work with.

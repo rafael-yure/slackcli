@@ -196,6 +196,10 @@ describe('messages command', () => {
     expect(limit?.defaultValue).toBe('100');
   });
 
+  it('exposes structured Block Kit input on messages draft', () => {
+    expect(longOptions('draft')).toContain('--blocks');
+  });
+
   it('keeps draft creation separate from the send and delete commands', () => {
     expect(longOptions('draft')).not.toContain('--yes');
     for (const name of ['send-draft', 'delete-draft']) {
